@@ -1,0 +1,302 @@
+import { useState, useEffect } from 'react';
+import { Camera, Upload, User, Settings, History, TrendingUp } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs';
+import { CameraCapture } from './components/CameraCapture';
+import { ProfileConfig } from './components/ProfileConfig';
+import { NutritionStandards } from './components/NutritionStandards';
+import { FoodAnalysis } from './components/FoodAnalysis';
+import { HistoryView } from './components/HistoryView';
+import { RecommendationsView } from './components/RecommendationsView';
+
+export interface UserProfile {
+  age: number;
+  gender: 'male' | 'female';
+  weight: number;
+  height: number;
+  activityLevel: 'sedentary' | 'light' | 'moderate' | 'active' | 'very-active';
+}
+
+export interface NutritionStandard {
+  calories: { min: number; max: number };
+  carbs: { min: number; max: number };
+  protein: { min: number; max: number };
+  fat: { min: number; max: number };
+}
+
+export interface FoodAnalysisResult {
+  id: string;
+  timestamp: number;
+  imageUrl: string;
+  foodName: string;
+  portionSize: string;
+  nutrition: {
+    calories: number;
+    carbs: number;
+    protein: number;
+    fat: number;
+  };
+  meetsStandard: boolean;
+  mlSimulation: {
+    confidenceScore: number;
+    segmentationSteps: string[];
+    estimatedVolume: number;
+    processingMode: 'server' | 'on-device';
+  };
+}
+
+export default function App() {
+  const [currentTab, setCurrentTab] = useState('scan');
+  const [userProfile, setUserProfile] = useState<UserProfile>({
+    age: 30,
+    gender: 'male',
+    weight: 70,
+    height: 170,
+    activityLevel: 'moderate'
+  });
+  const [nutritionStandards, setNutritionStandards] = useState<NutritionStandard>({
+    calories: { min: 400, max: 700 },
+    carbs: { min: 50, max: 90 },
+    protein: { min: 20, max: 35 },
+    fat: { min: 10, max: 25 }
+  });
+  const [analysisHistory, setAnalysisHistory] = useState<FoodAnalysisResult[]>([]);
+  const [currentAnalysis, setCurrentAnalysis] = useState<FoodAnalysisResult | null>(null);
+
+  // Load data from localStorage
+  useEffect(() => {
+    const savedProfile = localStorage.getItem('userProfile');
+    const savedStandards = localStorage.getItem('nutritionStandards');
+    const savedHistory = localStorage.getItem('analysisHistory');
+
+    if (savedProfile) setUserProfile(JSON.parse(savedProfile));
+    if (savedStandards) setNutritionStandards(JSON.parse(savedStandards));
+    if (savedHistory) setAnalysisHistory(JSON.parse(savedHistory));
+  }, []);
+
+  // Save to localStorage
+  useEffect(() => {
+    localStorage.setItem('userProfile', JSON.stringify(userProfile));
+  }, [userProfile]);
+
+  useEffect(() => {
+    localStorage.setItem('nutritionStandards', JSON.stringify(nutritionStandards));
+  }, [nutritionStandards]);
+
+  useEffect(() => {
+    localStorage.setItem('analysisHistory', JSON.stringify(analysisHistory));
+  }, [analysisHistory]);
+
+  const handleImageCapture = (imageUrl: string) => {
+    // Simulate ML analysis
+    const result = simulateMLAnalysis(imageUrl);
+    setCurrentAnalysis(result);
+    
+    // Add to history
+    setAnalysisHistory(prev => [result, ...prev]);
+    
+    // Switch to results view
+    setCurrentTab('results');
+  };
+
+  const simulateMLAnalysis = (imageUrl: string): FoodAnalysisResult => {
+    // Calculate personalized nutrition based on user profile
+    const heightInCm = userProfile.height;
+    const weightInKg = userProfile.weight;
+    const age = userProfile.age;
+    
+    // Calculate BMR using Mifflin-St Jeor Equation
+    let bmr: number;
+    if (userProfile.gender === 'male') {
+      bmr = 10 * weightInKg + 6.25 * heightInCm - 5 * age + 5;
+    } else {
+      bmr = 10 * weightInKg + 6.25 * heightInCm - 5 * age - 161;
+    }
+
+    // Activity multiplier
+    const activityMultipliers = {
+      sedentary: 1.2,
+      light: 1.375,
+      moderate: 1.55,
+      active: 1.725,
+      'very-active': 1.9
+    };
+
+    const tdee = bmr * activityMultipliers[userProfile.activityLevel];
+    const targetMealCalories = tdee / 3; // Per meal (3 meals per day)
+
+    // Simulate food detection - categorize as healthy or unhealthy
+    const foodCategories = {
+      healthy: [
+        { name: 'Nasi + Ayam + Sayur', protein: 'high', carbs: 'moderate', fat: 'low' },
+        { name: 'Salad dengan Protein', protein: 'high', carbs: 'low', fat: 'low' },
+        { name: 'Ikan Bakar + Nasi + Sayur', protein: 'high', carbs: 'moderate', fat: 'low' },
+        { name: 'Gado-gado', protein: 'moderate', carbs: 'moderate', fat: 'moderate' },
+        { name: 'Soto Ayam', protein: 'high', carbs: 'low', fat: 'low' },
+        { name: 'Pepes Ikan + Nasi', protein: 'high', carbs: 'moderate', fat: 'low' },
+        { name: 'Tumis Sayur + Tempe', protein: 'moderate', carbs: 'moderate', fat: 'low' },
+        { name: 'Capcay + Nasi', protein: 'moderate', carbs: 'moderate', fat: 'low' }
+      ],
+      unhealthy: [
+        { name: 'Nasi Goreng Berlemak', protein: 'low', carbs: 'high', fat: 'high' },
+        { name: 'Mie Goreng + Gorengan', protein: 'low', carbs: 'high', fat: 'high' },
+        { name: 'Ayam Goreng + Nasi Putih', protein: 'moderate', carbs: 'high', fat: 'high' },
+        { name: 'Rendang Berlemak + Nasi', protein: 'moderate', carbs: 'high', fat: 'high' },
+        { name: 'Bakso dengan Mie', protein: 'low', carbs: 'high', fat: 'moderate' },
+        { name: 'Nasi Uduk + Gorengan', protein: 'low', carbs: 'high', fat: 'high' },
+        { name: 'Fast Food Set', protein: 'low', carbs: 'high', fat: 'high' },
+        { name: 'Mie Instant + Telur', protein: 'low', carbs: 'high', fat: 'moderate' }
+      ]
+    };
+
+    // Random detection: 60% healthy, 40% unhealthy (simulate realistic distribution)
+    const isHealthy = Math.random() < 0.6;
+    const category = isHealthy ? foodCategories.healthy : foodCategories.unhealthy;
+    const detectedFood = category[Math.floor(Math.random() * category.length)];
+
+    // Calculate calories with variation based on target
+    const calorieVariation = 0.85 + Math.random() * 0.3; // 85-115% of target
+    const calories = Math.round(targetMealCalories * calorieVariation);
+    
+    // Calculate macros based on food type
+    let carbsPercent: number, proteinPercent: number, fatPercent: number;
+    
+    if (isHealthy) {
+      // Healthy food: balanced macros
+      if (detectedFood.protein === 'high') {
+        proteinPercent = 0.25 + Math.random() * 0.05; // 25-30%
+        carbsPercent = 0.45 + Math.random() * 0.10; // 45-55%
+        fatPercent = 0.20 + Math.random() * 0.05; // 20-25%
+      } else {
+        proteinPercent = 0.18 + Math.random() * 0.05; // 18-23%
+        carbsPercent = 0.50 + Math.random() * 0.10; // 50-60%
+        fatPercent = 0.22 + Math.random() * 0.05; // 22-27%
+      }
+    } else {
+      // Unhealthy food: high carbs and fat, low protein
+      proteinPercent = 0.10 + Math.random() * 0.05; // 10-15% (low)
+      carbsPercent = 0.55 + Math.random() * 0.15; // 55-70% (high)
+      fatPercent = 0.30 + Math.random() * 0.10; // 30-40% (high)
+    }
+    
+    const nutrition = {
+      calories: calories,
+      carbs: Math.round((calories * carbsPercent) / 4),
+      protein: Math.round((calories * proteinPercent) / 4),
+      fat: Math.round((calories * fatPercent) / 9)
+    };
+
+    // Check if meets standards
+    const meetsStandard = 
+      nutrition.calories >= nutritionStandards.calories.min &&
+      nutrition.calories <= nutritionStandards.calories.max &&
+      nutrition.carbs >= nutritionStandards.carbs.min &&
+      nutrition.carbs <= nutritionStandards.carbs.max &&
+      nutrition.protein >= nutritionStandards.protein.min &&
+      nutrition.protein <= nutritionStandards.protein.max &&
+      nutrition.fat >= nutritionStandards.fat.min &&
+      nutrition.fat <= nutritionStandards.fat.max;
+
+    const processingMode = Math.random() > 0.5 ? 'server' : 'on-device';
+
+    return {
+      id: Date.now().toString(),
+      timestamp: Date.now(),
+      imageUrl,
+      foodName: detectedFood.name,
+      portionSize: '1 porsi (estimasi 250-300g)',
+      nutrition,
+      meetsStandard,
+      mlSimulation: {
+        confidenceScore: 0.75 + Math.random() * 0.24, // 75-99%
+        segmentationSteps: [
+          'Deteksi objek makanan dalam gambar',
+          'Segmentasi komponen makanan',
+          'Estimasi volume menggunakan referensi visual',
+          'Klasifikasi kategori: ' + (isHealthy ? 'Makanan Bergizi' : 'Makanan Kurang Bergizi'),
+          'Kalkulasi nutrisi berdasarkan profil pengguna'
+        ],
+        estimatedVolume: Math.round(200 + Math.random() * 150), // 200-350ml
+        processingMode
+      }
+    };
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-green-50 to-white pb-20">
+      {/* Header */}
+      <div className="bg-gradient-to-r from-green-600 to-emerald-600 text-white p-6 shadow-lg">
+        <h1 className="text-center">NutriScan</h1>
+        <p className="text-center text-green-50 text-sm mt-1">Analisis Kesehatan Makanan Anda</p>
+      </div>
+
+      {/* Main Content */}
+      <div className="max-w-md mx-auto">
+        <Tabs value={currentTab} onValueChange={setCurrentTab} className="w-full">
+          <TabsList className="grid w-full grid-cols-5 sticky top-0 z-10 bg-white shadow-sm">
+            <TabsTrigger value="scan" className="flex flex-col gap-1 py-3">
+              <Camera className="size-4" />
+              <span className="text-xs">Scan</span>
+            </TabsTrigger>
+            <TabsTrigger value="results" className="flex flex-col gap-1 py-3">
+              <TrendingUp className="size-4" />
+              <span className="text-xs">Hasil</span>
+            </TabsTrigger>
+            <TabsTrigger value="history" className="flex flex-col gap-1 py-3">
+              <History className="size-4" />
+              <span className="text-xs">Riwayat</span>
+            </TabsTrigger>
+            <TabsTrigger value="profile" className="flex flex-col gap-1 py-3">
+              <User className="size-4" />
+              <span className="text-xs">Profil</span>
+            </TabsTrigger>
+            <TabsTrigger value="settings" className="flex flex-col gap-1 py-3">
+              <Settings className="size-4" />
+              <span className="text-xs">Standar</span>
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="scan" className="mt-0">
+            <CameraCapture onImageCapture={handleImageCapture} />
+          </TabsContent>
+
+          <TabsContent value="results" className="mt-0">
+            {currentAnalysis ? (
+              <FoodAnalysis 
+                result={currentAnalysis} 
+                userProfile={userProfile}
+                nutritionStandards={nutritionStandards}
+              />
+            ) : (
+              <div className="p-8 text-center text-gray-500">
+                <TrendingUp className="size-16 mx-auto mb-4 text-gray-300" />
+                <p>Belum ada hasil analisis</p>
+                <p className="text-sm mt-2">Scan makanan untuk melihat hasil</p>
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="history" className="mt-0">
+            <HistoryView history={analysisHistory} onSelectItem={setCurrentAnalysis} />
+            <RecommendationsView 
+              history={analysisHistory} 
+              userProfile={userProfile}
+              nutritionStandards={nutritionStandards}
+            />
+          </TabsContent>
+
+          <TabsContent value="profile" className="mt-0">
+            <ProfileConfig profile={userProfile} onUpdate={setUserProfile} />
+          </TabsContent>
+
+          <TabsContent value="settings" className="mt-0">
+            <NutritionStandards 
+              standards={nutritionStandards} 
+              onUpdate={setNutritionStandards}
+              userProfile={userProfile}
+            />
+          </TabsContent>
+        </Tabs>
+      </div>
+    </div>
+  );
+}
